@@ -1,0 +1,59 @@
+---
+title: "Governance"
+subtitle: "The audit card and the rules that apply"
+---
+
+```{r}
+#| label: load
+#| include: false
+source("R/00_setup.R")
+source("R/01_data.R")
+source("R/02_core.R")
+```
+
+## Model Governance Audit Card
+
+The card gathers the review in one place. The **Basis** column says where each finding comes from: read from the *Artifact*, stated on the *Model card*, taken from the *Literature*, or *Reviewer judgment*.
+
+```{r}
+#| label: tbl-audit-card
+#| tbl-cap: "FinBERT model governance audit card"
+
+gov_display <- select(gov_card, -Group)
+
+card_table <- gov_display |>
+  kable(format = "html", escape = FALSE) |>
+  style_table(full_width = TRUE) |>
+  column_spec(1, bold = TRUE, width = "14em") |>
+  row_spec(which(gov_card$Group == "Known Limitations"), background = "#fff3cd") |>
+  row_spec(
+    which(str_detect(gov_card$Dimension, "Weights license|^Licensing")),
+    background = "#f8d7da", bold = TRUE
+  )
+
+for (group in unique(gov_card$Group)) {
+  rows <- which(gov_card$Group == group)
+  card_table <- pack_rows(
+    card_table, group, min(rows), max(rows), label_row_css = "text-align: left;"
+  )
+}
+card_table
+```
+
+**How to read the table.** Each row is one question a reviewer should answer about FinBERT, grouped under headings. "Finding" is the answer. "Basis" says how we know it: "Artifact" means read from the model's files, "Model card" means stated by the publisher, "Literature" means taken from research or dataset documents, and "Reviewer judgment" is the author's assessment. "Source" links to the evidence. Red rows concern licensing and yellow rows other known limits. Blue underlined sources open the original document.
+
+**What the table tells you.** Settle licensing first: the finding is "`r license_finding`", which restricts commercial use. Of `r nrow(gov_card)` findings, `r sum(gov_card$Basis == 'Artifact')` come from the model's files and `r sum(gov_card$Basis == 'Reviewer judgment')` are judgment calls that your own reviewers should challenge. The card does not measure accuracy, so it cannot support approval by itself. Use it to open a model inventory record and to plan testing on your firm's text, then record who approved the use and why.
+
+## Regulatory Context {#regulatory-context}
+
+**Banks.** On April 17, 2026, the Federal Reserve, FDIC and OCC issued revised model risk guidance that supersedes SR 11-7 and SR 21-8 [@sr262letter], also published as OCC Bulletin 2026-13 [@occ202613] and FIL-15-2026 [@fil15]. Points that bear on FinBERT [@sr262]:
+
+- Generative and agentic AI are outside its scope; other AI models are covered (footnote 3). FinBERT is a non-generative classifier.
+- It sets no enforceable standards, is expected to be most relevant to banks with more than \$30 billion in total assets, and scales rigor to materiality (exposure and purpose).
+- Section VII, on vendor and third-party products, describes sound practice as understanding the model's "conceptual soundness, design, development data, and performance", with ongoing monitoring and outcome analysis. On the audit card these correspond to model identity (design), development data, known limitations (performance) and recommended validation (monitoring).
+
+Independent validation is therefore sound practice, proportionate to materiality, and not a fixed legal requirement.
+
+**Insurers.** SR 26-2 is banking guidance. New York's Insurance Circular Letter No. 7 (2024) sets expectations for New York-authorized insurers that use AI systems, external consumer data or other predictive models in **underwriting and pricing** [@nydfs7]. Its section on third-party vendors says insurers remain responsible for understanding vendor tools and should have written standards for acquiring and relying on them. It does not by itself reach other uses of a sentiment model. We have not reviewed other states' rules.
+
+**Any organization.** The NIST AI Risk Management Framework is a voluntary reference [@nist_rmf].

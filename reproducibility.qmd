@@ -1,0 +1,179 @@
+---
+title: "Reproducibility"
+subtitle: "How to rerun the analysis and where the results can mislead"
+---
+
+```{r}
+#| label: load
+#| include: false
+source("R/00_setup.R")
+source("R/01_data.R")
+source("R/02_core.R")
+source("R/repro_env.R")
+```
+
+The model files are fetched at commits pinned in `params.yaml`, and their SHA-256 hashes are recorded on [Model Files](model-files.qmd#artifacts-and-provenance). The analysis has no random draws. A render needs the Hugging Face Hub for the first download; after that the files come from the local cache.
+
+## Quick start {#quick-start}
+
+The code and data are in the GitHub repository [seeking-eureka/auditing-pre-trained-hugging-face-model](https://github.com/seeking-eureka/auditing-pre-trained-hugging-face-model). To rebuild everything from a clean copy:
+
+``` bash
+git clone https://github.com/seeking-eureka/auditing-pre-trained-hugging-face-model
+cd auditing-pre-trained-hugging-face-model
+Rscript -e 'renv::restore()'   # once: install the package versions pinned in renv.lock
+quarto render
+```
+
+The rendered site is written to `docs/`.
+
+## Environment {#environment}
+
+```{r}
+#| label: env
+#| echo: false
+env_table <- repro_env_table(packages = c("hfhub", "tok", "kableExtra", "ggplot2"))
+gt::gt(env_table)
+```
+
+**How to read the table.** Each row is one piece of software used to build this site, with its version. The first rows give the programming language R, the computer platform and Quarto, the tool that turns the analysis into web pages. The "Packages" row says whether the add-on libraries installed on this machine match the versions recorded in a file called the lock file. The remaining rows name the libraries the results depend on most.
+
+**What the table tells you.** The package status at this build was: "`r env_table$Value[env_table$Item == 'Packages']`". Someone using the same versions should get the same counts and tables. Different versions might change how text is split or how pages look. This table covers the R software only. The model test results were produced separately in Python, whose versions are noted beneath that table on the Input Length page and are not locked here.
+
+## Pipeline {#pipeline}
+
+| Script | What it does | Main outputs |
+|:----------------|:-------------------------------------|:----------------------------|
+| `R/00_setup.R` | Loads packages, reads `params.yaml`, defines helpers | `params`, `cfg_get()`, `style_table()` |
+| `R/01_data.R` | Downloads the pinned files, reads Hub metadata, loads the tokenizer | `config`, `vocab`, `card`, `hub`, `bert_tok` |
+| `R/02_core.R` | Computes every table and the figure data | `gov_card`, `vocab_summary`, `context_results` |
+
+Each page sources the three scripts in a hidden first chunk. Two scripts run by hand and are not part of the render:
+
+| Script | What it does | Output |
+|:----------------|:-------------------------------------|:----------------------------|
+| `tools/make_hub_snapshot.R` | Saves Hub metadata for offline renders | `data/hub_snapshot_*.json` |
+| `tools/truncation_demo.py` | Runs FinBERT on the over-length test (Python) | `data/truncation_demo.csv` |
+
+## Data {#data}
+
+| File in `data/` | Source | Retrieved | Role |
+|:----------------|:-----------------------|:-----------|:---------------------------|
+| `hub_snapshot_0bc2…json` | [Hugging Face Hub API](https://huggingface.co/ProsusAI/finbert) | 2026-12-14 (UTC) | Offline fallback, current revision |
+| `hub_snapshot_4556…json` | [Hugging Face Hub API](https://huggingface.co/ProsusAI/finbert) | 2026-12-14 (UTC) | Offline fallback, revision at publication |
+| `truncation_demo.csv` | `tools/truncation_demo.py` | 2026-12-14 (UTC) | Precomputed model outputs |
+
+The checksums below identify the exact files used in this render.
+
+```{r}
+#| label: data-checksums
+#| echo: false
+data_files <- c(
+  paste0("hub_snapshot_", c(REVISION_CURRENT, REVISION_AT_PUBLICATION), ".json"),
+  "truncation_demo.csv"
+)
+
+tibble(
+  File = data_files,
+  `Size (bytes)` = file.size(file.path("data", data_files)),
+  MD5 = unname(tools::md5sum(file.path("data", data_files)))
+) |>
+  gt::gt() |>
+  gt::cols_align(align = "left", columns = c(File, MD5))
+```
+
+**How to read the table.** Each row is one data file stored with the project. "File" is its name, "Size" its length in bytes, and "MD5" a checksum: a short code calculated from the file's exact contents. Any change to a file produces a different code. Two of the files are saved copies of information from the model's website, used if the site cannot be reached. The third holds the model test results.
+
+**What the table tells you.** These codes let a reviewer confirm that they are working from the same `r length(data_files)` files used here. If a code differs, check that file before trusting any difference in results. The codes detect accidental changes; they are not designed to guard against deliberate tampering. A match also does not show that the contents are correct, only that they are the same as those used when this page was built.
+
+## Parameters and seeds {#parameters}
+
+Settings live in `params.yaml`, each tied to a source. There is no random number generation, so no seed is needed.
+
+::: {.callout-note icon="false" collapse="true"}
+## params.yaml
+
+```{r}
+#| label: params-yaml
+#| echo: false
+#| results: asis
+cat("```yaml\n", paste(readLines("params.yaml"), collapse = "\n"), "\n```\n", sep = "")
+```
+:::
+
+## Tests {#tests}
+
+`Rscript tests/check.R` renders the pages in a temporary copy and checks the key numbers, including that the audit card changes when the publication-time revision is audited. The baseline values from before the December 2026 revision are in `tests/baseline.json`.
+
+## Refreshing the data {#refresh}
+
+To audit a newer revision of the model:
+
+1.  Set `revision_current` in `params.yaml`.
+2.  Run `Rscript tools/make_hub_snapshot.R`.
+3.  Run `python tools/truncation_demo.py`.
+4.  Re-read the model card, then check every *Literature* and *Reviewer judgment* row and the written conclusions, which do not update themselves.
+5.  Run `quarto render` and `Rscript tests/check.R`.
+
+Keep `revision_at_publication` unchanged; it records what was live in May 2026.
+
+## Known limitations {#limitations}
+
+### Limits of reproducibility {#repro-limits}
+
+-   The model repository or the Hub API could change or disappear. The metadata has a committed snapshot; the model files themselves are not stored here.
+-   Python package versions for the precomputed test are recorded in the CSV header but are not locked by `renv`.
+-   Model scores can differ slightly across hardware and `torch` versions.
+-   The retrieval time shown in the provenance table changes with every render.
+
+### Model limitations {#sec-limitations}
+
+1.  **Metadata, not validation.** The study does not measure FinBERT's accuracy on any firm's text.
+2.  **Constructed over-length test.** It shows the failure can happen, not how often.
+3.  **Training settings unconfirmed.** The 64-token length comes from the paper, not from the released weights.
+4.  **Small text samples.** The tokens-per-word range rests on four samples written for the study.
+5.  **Chosen terms.** The fragmentation shares describe the author's term list only.
+6.  **Regulatory scope.** US banking guidance and one New York insurance letter; other jurisdictions were not reviewed.
+
+| What would change a conclusion | Which conclusion |
+|:---------------------------------|:---------------------------------|
+| New license terms on the model card or data | Commercial use |
+| Evidence the released weights were trained on longer inputs | Input length |
+| Accuracy measured by input length on firm text | Input length |
+| A serving stack that truncates by default | Over-length behavior |
+| Revised or new supervisory guidance | Regulatory status |
+
+Use the audit card to start documentation and to plan validation. Do not use it as evidence that the model has been validated, or as legal advice.
+
+## Licenses {#licenses}
+
+The code and text on this site are released under the [MIT License](license.qmd). The model, data and third-party software keep their own terms:
+
+| Source | Terms |
+|:-------------------------------|:------------------------------------------------|
+| FinBERT model weights | [CC BY-NC-SA 4.0](https://huggingface.co/ProsusAI/finbert) |
+| FinBERT training code | [Apache-2.0](https://github.com/ProsusAI/finBERT) (code only) |
+| Financial PhraseBank | [CC BY-NC-SA 3.0](https://huggingface.co/datasets/takala/financial_phrasebank); commercial users must contact the authors |
+| Reuters TRC2 (pre-training corpus) | Distributed by NIST under its own terms, per the [model card](https://huggingface.co/ProsusAI/finbert); not redistributed here |
+| `bert-base-uncased` tokenizer | [Apache-2.0](https://huggingface.co/google-bert/bert-base-uncased) |
+| R packages `knitr`, `sessioninfo`, `digest` | GPL ([knitr](https://cran.r-project.org/package=knitr), [sessioninfo](https://cran.r-project.org/package=sessioninfo), [digest](https://cran.r-project.org/package=digest)) |
+| R packages `hfhub`, `tok`, `kableExtra`, `ggplot2` | MIT ([hfhub](https://cran.r-project.org/package=hfhub), [tok](https://cran.r-project.org/package=tok), [kableExtra](https://cran.r-project.org/package=kableExtra), [ggplot2](https://cran.r-project.org/package=ggplot2)) |
+
+## Revision history {#revision-history}
+
+-   **2026-05-13:** first publication (dated 2026-05-11), framed around SR 11-7.
+-   **2026-12-13:** corrected license, training data, label agreement, regulatory basis and truncation behavior; replaced estimated token counts with exact ones; pinned the model revision and added file hashes.
+-   **2026-12-14:** reorganized as a multi-page website.
+
+## Session information {#session-info}
+
+The site was built with R and Quarto. The analysis loads `dplyr`, `forcats`, `ggplot2`, `glue`, `hfhub`, `httr2`, `jsonlite`, `kableExtra`, `knitr`, `purrr`, `readr`, `scales`, `sessioninfo`, `stringr`, `tibble` and `tok`, and also calls `digest`, `gt` and `yaml`. Package versions are pinned in `renv.lock`; run `renv::restore()` to install them.
+
+::: {.callout-note icon="false" collapse="true"}
+## Full R session information
+```{r}
+#| label: session-information
+#| echo: false
+sessioninfo::session_info()
+```
+:::

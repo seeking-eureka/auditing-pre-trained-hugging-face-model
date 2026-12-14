@@ -1,0 +1,7 @@
+---
+title: "License"
+---
+
+This license covers this project's code and text. It does **not** cover the FinBERT model weights or the Financial PhraseBank data, which have their own non-commercial terms; see [Reproducibility](reproducibility.qmd#licenses).
+
+{{< include LICENSE >}}

@@ -1,0 +1,185 @@
+---
+title: "Model Files"
+subtitle: "What FinBERT publishes, read at a pinned revision"
+---
+
+```{r}
+#| label: load
+#| include: false
+source("R/00_setup.R")
+source("R/01_data.R")
+source("R/02_core.R")
+```
+
+## Background: The R Packages
+
+### `hfhub`: fetching from the Hub
+
+`hub_download()` retrieves a file from a Hub repository and caches it locally [@hfhub]. Passing `revision =` fetches the file as it was at a specific commit.
+
+``` r
+path <- hfhub::hub_download("ProsusAI/finbert", "config.json", revision = REVISION)
+```
+
+### `tok`: tokenization in R
+
+`tok` provides R bindings to the Hugging Face tokenizers library [@tok]. Its `from_pretrained()` needs a `tokenizer.json` file, which the FinBERT repository does not have, so loading FinBERT directly fails. FinBERT's vocabulary file is identical to that of `bert-base-uncased`, which does ship `tokenizer.json`. The study loads that tokenizer and checks the equivalence before using it.
+
+## Artifacts and Provenance
+
+```{r}
+#| label: tbl-provenance
+#| tbl-cap: !expr 'glue("Artifact provenance: {model_id}, commit {hub$sha}, last modified {hub$lastModified}; retrieved {hub$retrieved} ({hub$source})")'
+
+provenance |>
+  kable(format = "html", align = c("l", "r", "l")) |>
+  style_table(full_width = TRUE)
+```
+
+**How to read the table.** Each row is one file that Prosus publishes for FinBERT at the version audited here. The first column is the file name and the second its size in bytes. The last column is a SHA-256 hash, a long code worked out from the file's exact contents. Changing even one character in a file produces a completely different code, so the code works as a fingerprint. The caption records the version and when it was retrieved.
+
+**What the table tells you.** The audit covers `r nrow(hub_files)` files, of which `r length(weights)` hold the model itself in different formats. Recording these fingerprints lets anyone confirm later that they are looking at the same files you approved. A mismatch means something changed and the review should be repeated. A matching fingerprint shows only that a file is unchanged. It says nothing about whether the model is accurate or safe to use. Keep the list with your approval record.
+
+**Weight formats at this revision:** `r paste(weights, collapse = ", ")`. Load **safetensors only**. `pytorch_model.bin` is a Python pickle file, which can execute code when loaded. FinBERT's safetensors file was added on 2026-10-12 [@finbert_card].
+
+### Change since publication
+
+```{r}
+#| label: tbl-changes
+#| tbl-cap: "What changed between the revision live at publication (May 2026) and the pinned revision"
+
+changes |>
+  kable(format = "html") |>
+  style_table(full_width = FALSE)
+```
+
+**How to read the table.** Each row is one item compared between two versions of FinBERT: the one available when this study first appeared in May 2026, and the one audited now. "Unchanged" means the two files are identical. For the license row, the entries show what each version's model card, its published description, says about terms of use. The final row lists files that exist in the newer version only. An empty cell means there is nothing to report for that version.
+
+**What the table tells you.** In all, `r sum(head(changes[['Pinned revision']], length(stable_files)) == 'Unchanged')` settings and vocabulary files are unchanged, but the description of the model changed. It said nothing about licensing in May and now states `r license_at(REVISION_CURRENT)`, a non-commercial license. An approval based on the earlier page would have missed this. Recheck the published terms whenever a model is re-approved, even if its technical files look the same. Ask legal counsel how the new terms affect any use already under way.
+
+::: {.callout-note title="Caching and Reproducibility" icon="false"}
+Every file above is fetched at a pinned commit, and its SHA-256 hash is recorded in @tbl-provenance. `hub_download()` caches files, so a repeat render does not download them again. @tbl-changes shows why pinning matters: the configuration files stayed the same, while the model card gained license terms after this study was first published.
+:::
+
+## Model Architecture
+
+```{r}
+#| label: tbl-architecture
+#| tbl-cap: "FinBERT architecture parameters (source: config.json)"
+
+arch_params |>
+  kable(format = "html", align = c("l", "r")) |>
+  style_table(full_width = FALSE) |>
+  column_spec(1, bold = TRUE, width = "18em")
+```
+
+**How to read the table.** Each row is one design setting taken from the model's configuration file. The left column names the setting and the right column gives its value. A "layer" is one processing stage, and "attention heads" are parallel ways the model weighs words against each other. "Max position embeddings" is the longest input it can accept, counted in tokens, which are words or pieces of words. The final row is calculated from the other settings.
+
+**What the table tells you.** FinBERT is a standard, medium-sized language model with `r config$num_hidden_layers` layers and about `r round(param_count / 1e6)` million adjustable numbers, called parameters. It can take at most `r config$max_position_embeddings` tokens at once. Nothing in this design is unusual or specific to finance; what makes it financial is the text used to train it. These settings help size computing needs, but they do not show how well the model performs. Performance has to be tested directly, on your own text.
+
+### Classification Labels
+
+```{r}
+#| label: tbl-labels
+#| tbl-cap: "FinBERT output classes (source: config.json) and how to read them"
+
+label_df |>
+  kable(format = "html", align = c("c", "l", "l")) |>
+  style_table(full_width = FALSE) |>
+  column_spec(2, bold = TRUE, width = "8em")
+```
+
+**How to read the table.** Each row is one of the answers FinBERT can give. The first column is the number the software returns, the second is the word attached to that number, and the third explains what the people who labeled the training sentences meant by it. The model gives every input a score for each of the `r length(labels)` answers, and the highest score is usually reported as the result. The scores add up to one.
+
+**What the table tells you.** The order matters: `r paste(paste(names(labels), 'means', labels), collapse = ', ')`. A system that assumes a different order would silently reverse results. Note also that "neutral" does not mean safe. It includes text the labelers judged irrelevant to a share price, so a serious operational or compliance problem could land there. Do not use a neutral result to clear an item without review. Confirm the order wherever results feed another system.
+
+The label meanings follow the Financial PhraseBank annotation instructions, which asked for an investor's view of the share-price effect [@phrasebank].
+
+## Tokenizer Audit
+
+### Configuration Parameters
+
+```{r}
+#| label: tbl-tokenizer-config
+#| tbl-cap: "FinBERT tokenizer configuration, as published"
+
+tok_params |>
+  kable(format = "html") |>
+  style_table(full_width = TRUE) |>
+  column_spec(1, bold = TRUE, width = "14em")
+```
+
+**How to read the table.** Before the model sees text, a tool called a tokenizer breaks it into tokens, which are words or pieces of words. Each row is one setting of that tool. "Value" is what Prosus published, "Source" is the file it came from, and the last column says why it matters. "NOT SPECIFIED" means the published file is silent, so whatever software loads the model decides for itself. The bracketed words are markers the tokenizer adds.
+
+**What the table tells you.** The publisher leaves `r sum(tok_params$Value == NOT_SPECIFIED)` settings unspecified: `r paste(tok_params$Parameter[tok_params$Value == NOT_SPECIFIED], collapse = ', ')`. Two teams using different software could therefore process text in slightly different ways. Record which software and version you use, and test that setup. All text is converted to lowercase and accents are removed, so the model cannot tell apart words that differ only in those ways. That matters for names and non-English terms, where accents can change meaning.
+
+### Vocabulary Composition
+
+```{r}
+#| label: tbl-vocab
+#| tbl-cap: !expr 'glue("FinBERT vocabulary composition ({comma(length(vocab))} tokens, uncased)")'
+
+vocab_summary |>
+  kable(
+    format = "html",
+    digits = 1,
+    col.names = c("Token Type", "Count", "% of Vocab", "Governance Implication"),
+    align = c("l", "r", "r", "l")
+  ) |>
+  style_table(full_width = TRUE) |>
+  column_spec(1, bold = TRUE, width = "14em")
+```
+
+**How to read the table.** The model can only work with a fixed list of tokens, called its vocabulary. Each row is one kind of token, with the number of each and its share of the whole list. A "subword" is a word fragment used to build longer words. "Unused placeholders" are empty slots, and "control tokens" mark things such as the start of a text. The last column notes why a row matters.
+
+**What the table tells you.** Ordinary lowercase words make up `r share('Lowercase word')`% of the list and word fragments `r share('Subword (continuation)')`%. This is the general-purpose English vocabulary of the model FinBERT was built from, not a financial one. Specialist terms therefore have to be assembled from fragments, as the final table on this page shows. The counts describe what the model can read, not how well it understands it. Include your own specialist terms in any test.
+
+```{r}
+#| label: fig-vocab-composition
+#| fig-cap: "FinBERT vocabulary composition by token type"
+
+vocab_summary |>
+  mutate(type = fct_reorder(type, count)) |>
+  ggplot(aes(x = count, y = type, fill = type)) +
+  geom_col(show.legend = FALSE, width = 0.65) +
+  geom_text(
+    aes(label = glue("{comma(count)} ({pct}%)")),
+    hjust = -0.05, size = 3.5, color = "grey30"
+  ) +
+  scale_x_continuous(labels = comma, expand = expansion(mult = c(0, 0.28))) +
+  scale_fill_manual(
+    values = colorRampPalette(
+      c(brand_accent, brand_highlight, brand_secondary)
+    )(nrow(vocab_summary))
+  ) +
+  labs(x = "Token Count", y = NULL) +
+  theme_minimal(base_size = 14) +
+  theme(
+    axis.title = element_text(size = 12, color = brand_text),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor.y = element_blank()
+  )
+```
+
+**How to read the plot.** This chart shows the same counts as the table above. Each horizontal bar is one kind of token in the model's vocabulary, with the largest group at the top. The bar's length is the number of tokens, read along the bottom axis, and the label at its end gives the count and the share of the total. Colors only help separate the bars and carry no meaning of their own.
+
+**What the plot tells you.** Two groups dominate: lowercase words and word fragments together account for `r share('Lowercase word') + share('Subword (continuation)')`% of the vocabulary. Numbers, symbols and non-English characters are small groups. That does not mean the model cannot read figures, since it splits them into parts, but it treats a number as a string of pieces rather than a quantity. Do not rely on it to judge whether a figure is large or small. Check numerical statements by other means.
+
+
+### How Financial Terms Fragment
+
+WordPiece splits a word it does not hold into smaller pieces. `[UNK]` appears only when that fails, for example for an emoji: `r paste(pieces("🚀"), collapse = " ")`. Numbers break at punctuation regardless of the vocabulary: "13.4%" becomes `r paste(pieces("13.4%"), collapse = " ")`.
+
+```{r}
+#| label: tbl-fragmentation
+#| tbl-cap: "How financial and regulatory terms split into WordPiece pieces"
+
+fragmentation |>
+  kable(format = "html", align = c("l", "l", "r")) |>
+  style_table(full_width = FALSE) |>
+  scroll_box(height = "420px")
+```
+
+**How to read the table.** Each row is one financial or regulatory term. The middle column shows the pieces the model actually receives, and the right column counts them. A "##" in front of a piece means it is attached to the piece before it. Hyphens and spaces also separate pieces. The table is sorted with the most broken-up terms first; scroll inside the box to see all `r length(terms)` terms. More pieces means the term is further from the model's list.
+
+**What the table tells you.** On average a term becomes `r round(mean(fragmentation$Pieces), 1)` pieces, and `r percent(mean(fragmentation$Pieces >= 2))` are split into at least two. Many of these terms are not in the model's list as whole words. That does not prove it misreads them, because models often recover meaning from fragments, and accuracy was not measured here. The list was chosen by the author. Before relying on FinBERT, test it on sentences using your own firm's vocabulary, and compare the results with expert judgment.
