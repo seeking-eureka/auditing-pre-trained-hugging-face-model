@@ -1,0 +1,8 @@
+{
+  "source": "Render of index.qmd at commit c44d9d7, before the 2026-12 revision",
+  "table1_architecture": ["bert", "768", "12", "12", "3072", "512", "30522", "0.1", "0.1"],
+  "table2_labels": {"0": "positive", "1": "negative", "2": "neutral"},
+  "table3_tokenizer": ["BertTokenizer", "512", "TRUE", "right", "[CLS]", "[SEP]", "[PAD]", "[UNK]", "[MASK]"],
+  "table4_counts": [21745, 5828, 1000, 946, 861, 119, 23],
+  "table5_tokens": [13, 56, 113, 366]
+}

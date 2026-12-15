@@ -1,0 +1,91 @@
+{
+  "retrieved": "2026-12-14 04:52 UTC",
+  "sha": "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031",
+  "lastModified": "2026-10-12T09:04:17.000Z",
+  "tree": [
+    {
+      "type": "file",
+      "oid": "602b71f15d40ed68c5f96330e3f3175a76a32126",
+      "size": 445,
+      "path": ".gitattributes"
+    },
+    {
+      "type": "file",
+      "oid": "001b655adf73ad7308d1743d0616d85793a64fdb",
+      "size": 4590,
+      "path": "README.md"
+    },
+    {
+      "type": "file",
+      "oid": "e3d6323dc93e170f3eef66cebb32dbaf4589aee0",
+      "size": 758,
+      "path": "config.json"
+    },
+    {
+      "type": "file",
+      "oid": "063800e7a339bdafd2313bfb5fdcc74c88dee425",
+      "size": 437945404,
+      "lfs": {
+        "oid": "04c231ff252c4b5ed3e277120b1cc961b97be14d81825c51c44ba66b4ee8033e",
+        "size": 437945404,
+        "pointerSize": 134
+      },
+      "xetHash": "9d1a014c44a024a62b1970f0c10f6ee787a4cf6d11c35f5cecdebf0669c06ec6",
+      "path": "flax_model.msgpack"
+    },
+    {
+      "type": "file",
+      "oid": "17ee6110e826d0024768ae6555077bb1396b7e4a",
+      "size": 437965908,
+      "lfs": {
+        "oid": "e5897858ff819aad7629b96ce521ae5477952d03634ef5dd30ed2d76357a9f00",
+        "size": 437965908,
+        "pointerSize": 134
+      },
+      "xetHash": "97c9cb12d04352c17ea4a86542c6411d19940e4418e13199087eba3230f3c144",
+      "path": "model.safetensors"
+    },
+    {
+      "type": "file",
+      "oid": "c0104036bc2c3730025744ec953879eca6557f38",
+      "size": 437992753,
+      "lfs": {
+        "oid": "e15a7b5738df7f17553399b6d94c6e2ff69c89245d066e8e5d183f5803a554e3",
+        "size": 437992753,
+        "pointerSize": 134
+      },
+      "xetHash": "6c62b816cd92351be87f70b4b0895c0a0c63a8cb112ffd07b046517e933e8bfd",
+      "path": "pytorch_model.bin"
+    },
+    {
+      "type": "file",
+      "oid": "e7b0375001f109a6b8873d756ad4f7bbb15fbaa5",
+      "size": 112,
+      "path": "special_tokens_map.json"
+    },
+    {
+      "type": "file",
+      "oid": "a2944adc89cf9143adc84b81d1448b7c0edd3505",
+      "size": 438196200,
+      "lfs": {
+        "oid": "195e23248e2e9a4ffed51e671408e390d8b902f070d93dea3b06d8d5e3bfc1da",
+        "size": 438196200,
+        "pointerSize": 134
+      },
+      "xetHash": "9b7647c1f674a6e1a13bab9afc3db9b0ce0eb85bc57239d7202dc8b01c8a4848",
+      "path": "tf_model.h5"
+    },
+    {
+      "type": "file",
+      "oid": "cd79adc84d3c96daa03456853766c63141aef734",
+      "size": 252,
+      "path": "tokenizer_config.json"
+    },
+    {
+      "type": "file",
+      "oid": "fb140275c155a9c7c5a3b3e0e77a9e839594a938",
+      "size": 231508,
+      "path": "vocab.txt"
+    }
+  ]
+}

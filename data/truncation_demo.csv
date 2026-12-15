@@ -1,0 +1,5 @@
+# revision=0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031; weights=model.safetensors; transformers=5.27.1; torch=2.15.0
+call,tokens,result,score
+Decisive sentence alone,18,negative,0.965
+"Long text, pipeline default",618,RuntimeError,
+"Long text, truncation=True",618,neutral,0.904

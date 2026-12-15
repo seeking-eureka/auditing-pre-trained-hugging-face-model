@@ -1,52 +1,66 @@
-# Auditing a Pre-Trained Financial Risk Model With Huggy Face
+# Auditing a Pre-Trained Financial Risk Model With Hugging Face
 > A Practical Introduction to Model Governance Using `hfhub` and `tok`
 
 **Author:** Patrick Lefler
 
-**Published:** 2026-05-13
+**Published:** 2026-05-13 · **Revised:** 2026-12-13
 
-**Rendered:** https://patrick-lefler.github.io/rQuarto_auditing_pre-trained_hugging_face_financial_risk_model_2026-05-13/
+**Rendered:** https://seeking-eureka.com/auditing-pre-trained-hugging-face-model/
 
 ---
 
 ## Introduction
 
-> Demonstrates how risk practitioners can programmatically audit open-source AI model metadata in R — producing a reproducible, SR 11-7-aligned governance record without inference code, a GPU, or a Python dependency.
+> How risk practitioners can audit an open-source AI model's published files in R, producing a governance record at a pinned revision, without a GPU. Rendering the study needs no Python.
 
 ## Overview
 
-The project applies the `hfhub` and `tok` R packages to a structured metadata audit of FinBERT (`ProsusAI/finbert`), a BERT-based sentiment classifier widely deployed in fintech AI pipelines. Using `hub_download()` and vocabulary composition analysis, the workflow retrieves and parses model architecture parameters, tokenizer configuration, and context window constraints directly from the Hugging Face Hub. The result is a governance audit card aligned to SR 11-7 documentation expectations — a transferable template any risk team can adapt for third-party model due diligence. The project is designed for practitioners with intermediate R proficiency who need a board-ready entry point into AI model governance.
+The study audits FinBERT (`ProsusAI/finbert`), a BERT-based classifier of financial sentiment. It reads the configuration, tokenizer, vocabulary, model card and file hashes from the Hugging Face Hub and builds an audit card that says where each finding comes from. It is written for practitioners with intermediate R skills, at banks or insurers. One table of model outputs was produced separately in Python.
+
+## Key Findings
+
+- **Licensing.** The model card now licenses the weights CC BY-NC-SA 4.0, which restricts commercial use. The card available in May 2026 stated no license. Apache-2.0 covers the training code only.
+- **Provenance.** The classifier was fine-tuned on Financial PhraseBank sentences about Finnish-listed companies. Only 2,264 of 4,846 sentences have unanimous labels.
+- **Input length.** The architecture accepts 512 tokens, but the FinBERT paper trained with at most 64. In our constructed test the default pipeline failed on over-length input, and with truncation turned on it labeled an adverse disclosure *neutral*.
+- **Vocabulary.** Terms such as CET1, LIBOR and EBITDA split into several pieces. The effect on accuracy was not measured.
+- **Regulation.** For banks, SR 26-2 has replaced SR 11-7; FinBERT is an in-scope third-party model with rigor set by materiality. For New York insurers, Circular Letter No. 7 (2024) covers use in underwriting and pricing.
 
 ## Tech Stack
 
-- **Language:** R
-- **Framework:** [Quarto](https://quarto.org/)
-- **Primary Libraries:** hfhub, tok, tidyverse, kableExtra, plotly, jsonlite
-- **Deployment / Output:** Self-contained HTML (`embed-resources: true`)
+- **Language:** R (Python only for `tools/truncation_demo.py`)
+- **Framework:** [Quarto](https://quarto.org/) website; packages pinned with `renv`
+
+## Pages
+
+Overview, Model Files, Input Length, Governance and Reproducibility.
+
+## Reproduce
+
+```bash
+Rscript -e 'renv::restore()'   # once
+quarto render                  # writes docs/
+Rscript tests/check.R          # checks the key numbers
+```
 
 ## Repository Structure
 
 ```
-├── data/                   # Raw and processed datasets (if applicable)
-├── models/                 # Cached model artifacts from Hugging Face Hub
-├── output/                 # Rendered HTML file
-├── _brand.yml              # Brand configuration
-├── _quarto.yml             # Project-level Quarto configuration
-├── INSTRUCTIONS.md         # Project conventions and standards
-└── finbert_model_audit.qmd # Main Quarto entry point
+├── *.qmd                # Site pages
+├── _quarto.yml          # Website configuration (output: docs/)
+├── params.yaml          # Pinned revisions and limits
+├── R/                   # Shared setup, data and computation
+├── assets/              # Logo and favicon
+├── data/                # Hub snapshots and truncation results
+├── tools/               # Snapshot and truncation scripts
+├── tests/               # Checks and the pre-revision baseline
+├── docs/                # Rendered site (GitHub Pages)
+├── renv.lock            # Package versions
+└── CHANGELOG.md
 ```
-
-## Key Findings
-
-**Truncation is silent and consequential.** FinBERT's 512-token context ceiling — roughly 380 words — is exceeded by most substantive financial documents. The model produces no error or flag when inputs are truncated; it returns a confidence score indistinguishable from one generated on complete input. Any production deployment must log token counts explicitly and route truncated documents to manual review.
-
-**Training data provenance is narrower than the model's reputation suggests.** FinBERT was trained on approximately 4,840 Reuters and Bloomberg news articles. Performance on internal credit narratives, regulatory examination findings, or customer-facing disclosures is unvalidated. Domain drift between news headlines and operational risk text is a material limitation that the model card does not quantify.
-
-**SR 11-7 classification is unambiguous.** An open-source model that informs a consequential financial decision is a model for purposes of model risk management — regardless of how it is described internally. Independent validation against firm-specific data and ongoing performance monitoring are not discretionary. The governance audit card produced here is a starting point for that documentation, not a substitute for it.
 
 ## License
 
-This project is licensed under the MIT License. See the LICENSE file for details.
+The code and text are under the MIT License (see [LICENSE](LICENSE)). It does not cover the FinBERT weights or the Financial PhraseBank data.
 
 ## Contact
 

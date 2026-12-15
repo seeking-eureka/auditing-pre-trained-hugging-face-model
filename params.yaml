@@ -1,0 +1,13 @@
+# Settings that drive the results. Each is pinned or tied to a source.
+model_id: ProsusAI/finbert
+# Source: Hub commit history. Model audited on this site (2026-10-12).
+revision_current: 0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031
+# Source: Hub commit history. Revision live when the study was first published (May 2026).
+revision_at_publication: 4556d13015211d73dccd3fdd39d39232506f3e43
+# Source: Hub. Tokenizer with the same vocabulary as FinBERT.
+bert_id: google-bert/bert-base-uncased
+bert_revision: 86b5e0934494bd15c9632b12f734a8a67f723594
+# Source: Araci (2019), arXiv:1908.10063. Maximum sequence length used in fine-tuning.
+training_length: 64
+# Source: tokenizer behaviour. [CLS] and [SEP] are added to every input.
+special_tokens_per_input: 2

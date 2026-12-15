@@ -1,0 +1,63 @@
+---
+title: "Input Length"
+subtitle: "Two token limits, and what happens past the larger one"
+---
+
+```{r}
+#| label: load
+#| include: false
+source("R/00_setup.R")
+source("R/01_data.R")
+source("R/02_core.R")
+```
+
+## Two Limits
+
+Two limits matter. The architecture accepts **512 tokens**. The FinBERT paper, however, describes fine-tuning with a **maximum sequence length of 64 tokens** on a training set of 3,101 sentences [@araci2019]. An input of a few hundred tokens fits the model but is much longer than anything that setup fed the classifier. The paper describes its implementation; we have not confirmed the settings of the released weights, or measured how accuracy changes with length.
+
+Token counts below are exact. The first four texts are short samples written for this study; the last is constructed from repeated boilerplate followed by one decisive sentence.
+
+```{r}
+#| label: tbl-context
+#| tbl-cap: "Exact token counts against the 64-token training length and the 512-token limit"
+
+context_results |>
+  kable(format = "html", align = c("l", "r", "r", "r", "c", "c", "r", "c")) |>
+  style_table(full_width = TRUE) |>
+  column_spec(1, bold = TRUE, width = "16em") |>
+  row_spec(which(context_results$`Over 64?` == "YES"), background = "#fff3cd") |>
+  row_spec(which(context_results$`Over 512?` == "YES"), background = "#f8d7da")
+```
+
+**How to read the table.** Each row is a sample text. "Words" and "Tokens" measure its length; a token is a word or a piece of a word. "Over 64" compares it with the longest input described for training, and "Over 512" with the most the model can accept. "Tokens dropped" is what would be cut off, and the last column says whether the key sentence would be lost. Yellow rows exceed 64 tokens; the red row also exceeds 512.
+
+**What the table tells you.** Here `r sum(context_results[['Over 64?']] == 'YES')` of `r nrow(context_results)` samples are longer than the training setup, even though only `r sum(context_results[['Over 512?']] == 'YES')` exceeds the hard limit. So fitting inside the limit is not the same as being tested. In the long sample, the bankruptcy sentence starts at token `r long_start` of `r long_content`, beyond the `r content_limit` that fit, and would be lost entirely. These samples were written for this study and are not real filings. Measure your own documents before deciding.
+
+On the four shorter samples, text runs `r sprintf("%.2f", min(ratios))` to `r sprintf("%.2f", max(ratios))` tokens per word, so 512 tokens holds roughly `r round(content_limit / max(ratios), -1)` to `r round(content_limit / min(ratios), -1)` words. Four samples are a weak basis; measure your own corpus. We have not measured how often real filings or call transcripts exceed the limit.
+
+### What the Model Does With Over-Length Input
+
+This table was produced offline in Python with `transformers` at the pinned revision (`tools/truncation_demo.py`). The R render only reads the saved result.
+
+```{r}
+#| label: tbl-truncation
+#| tbl-cap: "FinBERT on the constructed disclosure (precomputed in Python)"
+
+demo |>
+  mutate(score = if_else(is.na(score), "", sprintf("%.3f", score))) |>
+  kable(
+    format = "html",
+    col.names = c("Call", "Tokens", "Result", "Score"),
+    align = c("l", "r", "l", "r")
+  ) |>
+  style_table(full_width = FALSE) |>
+  footnote(general = sub("^# ", "", readLines(demo_path, n = 1)))
+```
+
+**How to read the table.** Each row is one test run of FinBERT. "Call" describes what was submitted and how. "Tokens" is its length, "Result" is the answer the model gave, and "Score" is the model's own confidence, from 0 to 1. "RuntimeError" means the software stopped without giving an answer. "truncation=True" is a setting a developer can turn on to cut off any text that is too long. The note below the table records the software versions.
+
+**What the table tells you.** The bankruptcy sentence on its own is rated `r demo$result[1]`. Buried at the end of a long text with cutting turned on, the answer becomes `r demo$result[3]`, with a score of `r sprintf('%.2f', demo$score[3])` and no warning in the output. A high score therefore does not show that the whole document was read. This is one constructed case. Ask your technology team how long inputs are handled and whether they are logged, and require that shortened inputs are flagged.
+
+::: {.callout-important title="Truncation is a choice made in the integration code" icon="false"}
+In this test the standard pipeline did **not** truncate by default: it warned and then failed. With `truncation=True`, which a developer may add to stop the failure, it returned a confident *neutral* from partial input and the output carried no flag, although the dropped sentence alone scores as *negative*. This is one constructed example; it shows the failure can happen, not how often. Put the control in the integration: log token counts, block or chunk over-length input, and test the serving stack actually in use, since other stacks may truncate by default.
+:::
